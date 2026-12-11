@@ -1,0 +1,198 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Official NextChat image
+    # (yidadaa/chatgpt-next-web
+    # on Docker Hub, the
+    # upstream author's own
+    # image), version-pinned to
+    # the v2.16.1 tag for amd64
+    # and arm64 (verified from
+    # the Docker Hub API), not
+    # latest. The image is
+    # bundled unmodified.
+    # NextChat is MIT licensed
+    # (upstream LICENSE bundled
+    # verbatim as
+    # upstream-LICENSE.txt),
+    # bundled dependencies are
+    # under their own licences,
+    # and the NextChat name is
+    # a trademark of its owner
+    # (see the .lang, disclosed
+    # in all 26 languages). It
+    # is a web chat client for
+    # large language models in
+    # one container, with no
+    # external database;
+    # conversations and
+    # settings are stored in
+    # each user's browser.
+    image: yidadaa/chatgpt-next-web:v2.16.1
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The app data folder's
+    # data/ subfolder is
+    # mounted at /data and
+    # holds only the access
+    # code file generated on
+    # first start
+    # (.access_code, see the
+    # entrypoint below).
+    # Privacy: anyone who can
+    # read the app data folder
+    # can read that access
+    # code; protect and back
+    # it up. Deleting the app
+    # data folder deletes it
+    # and a new code is
+    # generated on next start.
+    # Chat history and any API
+    # key a user types stay in
+    # that user's browser, not
+    # on the NAS (disclosed in
+    # all 26 languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # One host port: the web
+    # interface (3000 inside
+    # the container) at
+    # http://<NAS>:18576/. The
+    # access code generated on
+    # first start into
+    # data/.access_code in the
+    # app data folder must be
+    # entered in the browser;
+    # there is no default or
+    # fixed code. No model API
+    # key is bundled or stored
+    # on the NAS: each user
+    # enters their own
+    # provider API key in the
+    # browser settings. The
+    # HTTP is unencrypted, so
+    # use it only on a trusted
+    # LAN and never expose it
+    # to the internet (see the
+    # .lang, disclosed in all
+    # 26 languages).
+    ports:
+      - "18576:3000"
+    # No secret is written in
+    # this file: no access
+    # code and no provider API
+    # key. The access code is
+    # generated randomly on
+    # first start by the
+    # entrypoint wrapper below
+    # and kept in
+    # /data/.access_code (mode
+    # 600). Provider API keys
+    # are entered by each user
+    # in their own browser.
+    # DISABLE_FAST_LINK=1
+    # stops settings (which
+    # can include an API key)
+    # being imported from a
+    # URL. MCP stays off (the
+    # image default is empty;
+    # ENABLE_MCP is not set).
+    # Third-party API
+    # disclosure: when a user
+    # chats, this app sends
+    # their prompts,
+    # attachments and the API
+    # key they entered to the
+    # model provider they
+    # selected (for example
+    # OpenAI, Azure OpenAI,
+    # Google Gemini, Anthropic
+    # Claude, DeepSeek, xAI or
+    # another provider the
+    # user configures), so
+    # that provider's terms
+    # and region apply.
+    # Plugins are off unless a
+    # user enables one, and
+    # then connect to that
+    # plugin's endpoint.
+    # WebDAV or Upstash sync
+    # connects only if a user
+    # configures it. The
+    # upstream build also
+    # loads Google Analytics
+    # with the upstream
+    # project's measurement ID
+    # by default and cannot be
+    # switched off by
+    # configuration, so page
+    # views are sent to Google
+    # (disclosed in the .lang
+    # in all 26 languages).
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - HOSTNAME=0.0.0.0
+      - PORT=3000
+      - DISABLE_FAST_LINK=1
+      - HOME=/home/node
+    # Upstream access control
+    # is the CODE environment
+    # variable; shipping a
+    # fixed code would be a
+    # known secret, so this
+    # entrypoint wrapper
+    # replaces it: on first
+    # start it generates a
+    # random access code,
+    # saves it as
+    # .access_code in the app
+    # data folder and exports
+    # it as CODE; on later
+    # starts it reuses that
+    # file. It then hands
+    # /data and the code file
+    # to the image's own node
+    # user (1000) and drops to
+    # that user with su before
+    # exec'ing the image's own
+    # server. Keep
+    # .access_code private and
+    # backed up with the data
+    # folder: anyone who can
+    # read it can use the app.
+    entrypoint: ["sh", "-c", "if [ ! -s /data/.access_code ]; then head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /data/.access_code && chmod 600 /data/.access_code; fi; CODE=$(cat /data/.access_code); export CODE; chown 1000:1000 /data /data/.access_code; mkdir -p /app/.next/cache; chown 1000:1000 /app/.next/cache; exec su node -s /bin/sh -c 'exec node server.js'"]
+    user: "0:0"
+    # user: "0:0" is DELIBERATE
+    # for the entrypoint
+    # wrapper only: it must
+    # generate the access code
+    # into the app data folder
+    # and hand /data to the
+    # image's node user
+    # (1000), then drops
+    # privileges with su to
+    # that unprivileged user
+    # for NextChat itself. This
+    # root exemption is
+    # disclosed in the .lang
+    # in all 26 languages.
+    # Healthcheck: the config
+    # endpoint must answer
+    # 200. wget ships in the
+    # image (verified live).
+    # Proxy variables are
+    # unset first so the probe
+    # always goes directly to
+    # loopback.
+    healthcheck:
+      test: ["CMD-SHELL", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; wget -q -O /dev/null --timeout=5 http://127.0.0.1:3000/api/config || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+x-app-meta:
+  web:
+    port: 18576
+    protocol: http
