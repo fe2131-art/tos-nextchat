@@ -127,7 +127,14 @@ services:
     # by default and cannot be
     # switched off by
     # configuration, so page
-    # views are sent to Google
+    # views are sent to Google.
+    # Page fonts load from Google
+    # Fonts; opening Settings
+    # checks GitHub for updates;
+    # built-in plugin definitions
+    # load from GitHub on first
+    # use; emoji avatars load
+    # from jsDelivr when shown
     # (disclosed in the .lang
     # in all 26 languages).
     environment:
@@ -150,33 +157,23 @@ services:
     # data folder and exports
     # it as CODE; on later
     # starts it reuses that
-    # file. It then hands
-    # /data and the code file
-    # to the image's own node
-    # user (1000) and drops to
-    # that user with su before
-    # exec'ing the image's own
-    # server. Keep
+    # file. It runs directly as
+    # the image's own node user
+    # (1000) and exec's the
+    # image's own server. Keep
     # .access_code private and
     # backed up with the data
     # folder: anyone who can
     # read it can use the app.
-    entrypoint: ["sh", "-c", "if [ ! -s /data/.access_code ]; then head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /data/.access_code && chmod 600 /data/.access_code; fi; CODE=$(cat /data/.access_code); export CODE; chown 1000:1000 /data /data/.access_code; mkdir -p /app/.next/cache; chown 1000:1000 /app/.next/cache; exec su node -s /bin/sh -c 'exec node server.js'"]
-    user: "0:0"
-    # user: "0:0" is DELIBERATE
-    # for the entrypoint
-    # wrapper only: it must
-    # generate the access code
-    # into the app data folder
-    # and hand /data to the
-    # image's node user
-    # (1000), then drops
-    # privileges with su to
-    # that unprivileged user
-    # for NextChat itself. This
-    # root exemption is
-    # disclosed in the .lang
-    # in all 26 languages.
+    entrypoint: ["sh", "-c", "if [ ! -s /data/.access_code ]; then head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /data/.access_code && chmod 600 /data/.access_code; fi; CODE=$(cat /data/.access_code); export CODE; exec node server.js"]
+    user: "1000:1000"
+    # user: "1000:1000" (node, the
+    # image's own user): the
+    # entrypoint wrapper now runs as
+    # node directly, generates the
+    # access code into the app data
+    # folder as node, and NextChat
+    # itself runs as node.
     # Healthcheck: the config
     # endpoint must answer
     # 200. wget ships in the
